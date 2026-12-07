@@ -38,20 +38,12 @@ jobs:
           outputs: |
             out/snake-raw.svg?color_snake=#cba6f7&color_dots=#313244,#3b5a4a,#5d9a6e,#a6e3a1,#94e2d5
 
-      - name: Koi
-        # Pin this to a release tag once you have picked one.
-        uses: yalongwastaken/git-koi@main
-        with:
-          login: ${{ github.repository_owner }}
-          body: white
-          output-dir: out/koi
-
       - name: Generate panels and repo table
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           python scripts/generate.py --config config.json --out assets/generated \
-            --readme README.md --snake out/snake-raw.svg --koi out/koi/koi.gif
+            --readme README.md --snake out/snake-raw.svg
 
       - name: Commit changes (only if something changed)
         # Authored by the Actions bot, whose commits are not linked to your

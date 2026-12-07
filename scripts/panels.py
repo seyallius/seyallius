@@ -3,13 +3,10 @@
 hero.svg            terminal 1: typing intro, desk scene, about, stack
 repos-header.svg    terminal title strip above the repo cards
 repos/<name>.svg    one card per featured repo (the README wraps each in a link)
-activity.svg        terminal 2: stats, commit rhythm, languages, snake, koi + legend
+activity.svg        terminal 2: stats, commit rhythm, languages, snake
 """
-import base64
-import math
 import os
 import re
-import struct
 from collections import Counter
 import sys
 
@@ -21,7 +18,7 @@ W, PAD = 680, 32
 IW = W - 2 * PAD          # inner width
 CWX = 13 * CW             # glyph width at 13px
 GAP = 64                  # space between sections
-BOX_H = 270               # snake box and koi pond share this height
+BOX_H = 270               # height of the snake box
 
 # ----------------------------------------------------------------------------
 # CONTENT
@@ -52,12 +49,7 @@ LANG_COLORS = {
     "JavaScript": C["yellow"], "Python": C["green"], "Shell": C["teal"], "CSS": C["mauve"],
     "HTML": C["pink"], "Just": C["overlay0"],
 }
-GH_COLORS = {  # GitHub's own language colors: the koi is painted with these
-    "Go": "#00ADD8", "Rust": "#dea584", "Java": "#b07219", "Python": "#3572A5", "TypeScript": "#3178c6",
-    "JavaScript": "#f1e05a", "Shell": "#89e051", "HTML": "#e34c26", "CSS": "#663399", "Just": "#384d54",
-}
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-KOI_STAGES = [(0, "hatchling"), (500, "young"), (1500, "growing"), (12750, "adult")]
 
 
 # ----------------------------------------------------------------------------
@@ -383,7 +375,7 @@ def tiles(y, cmd, comment, items, base=0.3, cols=None):
 
 
 def year(y, d):
-    k = d.get("koi")
+    k = d.get("contrib")
     if not k or "year_total" not in k:
         return "", y - GAP
     date, n = k["best_day"]
@@ -452,160 +444,6 @@ def snake(y, path):
     return "".join(out), top + BOX_H
 
 
-def gif_bbox(path):
-    """Union of all frame rectangles in a GIF (stdlib only), or None."""
-    b = open(path, "rb").read()
-    if b[:3] != b"GIF":
-        return None
-    cw, ch, packed = struct.unpack("<HHB", b[6:11])
-    i = 13 + (3 * 2 ** ((packed & 7) + 1) if packed & 0x80 else 0)
-    box = None
-
-    def skip_blocks(i):
-        while b[i]:
-            i += b[i] + 1
-        return i + 1
-
-    while i < len(b):
-        tag = b[i]
-        if tag == 0x21:
-            i = skip_blocks(i + 2)
-        elif tag == 0x2C:
-            l, t, w, h, p = struct.unpack("<HHHHB", b[i + 1:i + 10])
-            box = (l, t, l + w, t + h) if box is None else (min(box[0], l), min(box[1], t), max(box[2], l + w), max(box[3], t + h))
-            i += 10 + (3 * 2 ** ((p & 7) + 1) if p & 0x80 else 0)
-            i = skip_blocks(i + 1)
-        else:
-            break
-    if box is None:
-        return 0, 0, cw, ch
-    if box == (0, 0, cw, ch):
-        return box
-    m = 10
-    return max(0, box[0] - m), max(0, box[1] - m), min(cw, box[2] + m), min(ch, box[3] + m)
-
-
-def koi_stage(total):
-    return [name for lim, name in KOI_STAGES if total >= lim][-1]
-
-
-KOI_BODY = "white"  # keep in sync with the git-koi "body" input in the workflow
-PIGMENTS = {  # git-koi snaps every language color to the nearest of these by hue
-    "red": ("#d9412b", "beni"), "orange": ("#f08a24", "orenji"), "yellow": ("#f2c94c", "ki"),
-    "blue": ("#3d7fd1", "ai"), "black": ("#2a2a2e", "sumi"),
-}
-
-
-def pigment(hex_color):
-    """Mirror of git-koi's select_pigment: hue bands, grays become black."""
-    if not hex_color:
-        return "black"
-    r, g, b = (int(hex_color.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
-    mx, mn = max(r, g, b), min(r, g, b)
-    if mx - mn < 0.12:
-        return "black"
-    if mx == r:
-        h = (60 * ((g - b) / (mx - mn))) % 360
-    elif mx == g:
-        h = 60 * ((b - r) / (mx - mn)) + 120
-    else:
-        h = 60 * ((r - g) / (mx - mn)) + 240
-    if h >= 330 or h < 18:
-        return "red"
-    if h < 45:
-        return "orange"
-    if h < 160:
-        return "yellow"
-    return "blue"
-
-
-def pond_decor(bx, by, bw, bh):
-    out = []
-    for i, (px, py, r, dl) in enumerate([(0.18, 0.3, 26, 0), (0.7, 0.72, 34, 2.3), (0.45, 0.2, 20, 4.1), (0.86, 0.3, 22, 5.6)]):
-        cx, cy = bx + px * bw, by + py * bh
-        out.append(f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="2" fill="none" stroke="{C["surface1"]}" stroke-width="1.5" opacity="0">'
-                   f'<animate attributeName="r" values="2;{r}" dur="4s" begin="{dl}s" repeatCount="indefinite"/>'
-                   f'<animate attributeName="opacity" values=".8;0" dur="4s" begin="{dl}s" repeatCount="indefinite"/></circle>')
-    for px, py, r in [(0.08, 0.15, 3), (0.93, 0.85, 4), (0.55, 0.9, 2.5), (0.3, 0.82, 3.5), (0.62, 0.1, 2.5)]:
-        out.append(f'<circle cx="{bx + px * bw:.0f}" cy="{by + py * bh:.0f}" r="{r}" fill="{C["surface0"]}"/>')
-    return "".join(out)
-
-
-def lily(cx, cy, r, rot):
-    a0, a1 = math.radians(rot - 9), math.radians(rot + 9)
-    p0 = (cx + r * math.cos(a0), cy + r * math.sin(a0))
-    p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
-    return (f'<path d="M{cx},{cy} L{p0[0]:.1f},{p0[1]:.1f} A{r},{r} 0 1 0 {p1[0]:.1f},{p1[1]:.1f} Z" fill="#3b5a4a" opacity=".9"/>'
-            f'<path d="M{cx},{cy} L{p0[0]:.1f},{p0[1]:.1f} A{r},{r} 0 1 0 {p1[0]:.1f},{p1[1]:.1f} Z" fill="none" stroke="#5d9a6e" stroke-opacity=".7"/>'
-            f'<path d="M{cx},{cy} L{cx - r * .7 * math.cos(math.radians(rot)):.1f},{cy - r * .7 * math.sin(math.radians(rot)):.1f}" stroke="#5d9a6e" stroke-opacity=".5"/>')
-
-
-def koi(y, path, d):
-    out = [prompt(y, "git koi", "# a pixel koi that lives off my GitHub activity", base=0.6)]
-    top, bh = y + 22, BOX_H
-    bx = PAD
-    defs = f'<clipPath id="pond"><rect x="{bx}" y="{top}" width="{IW}" height="{bh}" rx="8"/></clipPath>'
-    out.append(inset(bx, top, IW, bh, C["crust"]))
-    out.append(f'<g clip-path="url(#pond)">{pond_decor(bx, top, IW, bh)}')
-    if path and os.path.exists(path):
-        x0, y0, x1, y1 = gif_bbox(path) or (0, 0, 512, 512)
-        cw_, ch_ = x1 - x0, y1 - y0
-        s = 290 / cw_
-        dw, dh = cw_ * s, ch_ * s
-        gw, gh = gif_size(path)
-        b64 = base64.b64encode(open(path, "rb").read()).decode()
-        X0, Y0 = bx, top
-        pts = [(130, 150), (200, 40), (420, 30), (500, 110), (570, 180), (520, 270), (410, 240), (320, 215), (290, 120),
-               (190, 210), (110, 280), (50, 200), (130, 150)]
-        P = [(X0 + 308 + (px - 308) * 0.92, Y0 + 20 + (py - 20) * (bh - 40) / 270) for px, py in pts]
-        f = lambda q: f"{q[0]:.0f},{q[1]:.0f}"  # noqa: E731
-        route = (f"M{f(P[0])} C{f(P[1])} {f(P[2])} {f(P[3])} C{f(P[4])} {f(P[5])} {f(P[6])} "
-                 f"C{f(P[7])} {f(P[8])} {f(P[9])} C{f(P[10])} {f(P[11])} {f(P[12])} Z")
-        out.append(
-            f'<g><animateMotion dur="34s" repeatCount="indefinite" rotate="auto" path="{route}" calcMode="linear" '
-            f'keyPoints="0;0.22;0.3;0.55;0.62;0.86;1" keyTimes="0;0.2;0.36;0.58;0.7;0.9;1"/>'
-            f'<svg x="{-dw / 2:.1f}" y="{-dh / 2:.1f}" width="{dw:.1f}" height="{dh:.1f}" viewBox="{x0} {y0} {cw_} {ch_}">'
-            f'<image href="data:image/gif;base64,{b64}" width="{gw}" height="{gh}" style="image-rendering:pixelated"/></svg></g>'
-        )
-    else:
-        out.append(txt(W / 2, top + bh / 2 + 4, "the koi appears after the first workflow run", C["overlay0"], 12, anchor="middle"))
-    out.append(lily(bx + 70, top + 52, 30, 30) + lily(bx + IW - 60, top + bh - 50, 36, 200) + lily(bx + IW - 120, top + 40, 18, 120))
-    out.append("</g>")
-
-    # legend: what the fish actually encodes
-    ly = top + bh + 34
-    key = lambda yy, k: txt(PAD, yy, k, C["blue"])  # noqa: E731
-    vx = PAD + 10 * CWX
-    rows = []
-    k = d.get("koi")
-    colors = (k or {}).get("colors") or {}
-    total_l = sum(d["langs"].values()) or 1
-    groups = {}
-    for lang, n in d["langs"].items():
-        pg = pigment(colors.get(lang) or GH_COLORS.get(lang))
-        groups.setdefault(pg, []).append((lang, n))
-    ranked = sorted(groups.items(), key=lambda kv: -sum(n for _, n in kv[1]))
-    yy = ly
-    for i, (pg, items) in enumerate(ranked[:4]):
-        share = sum(n for _, n in items) / total_l * 100
-        names = ", ".join(l.lower() for l, _ in sorted(items, key=lambda t: -t[1])[:3])
-
-        hexc = PIGMENTS[pg][0]
-        rows.append((key(yy, "colors") if i == 0 else "")
-                    + f'<rect x="{vx}" y="{yy - 10}" width="11" height="11" rx="2" fill="{hexc}" stroke="{C["surface2"]}" stroke-width=".5"/>'
-                    + txt(round(vx + 18, 1), yy, f"{names}  {share:.0f}%", C["text"], 12))
-        yy += 20
-    rows.append(txt(vx, yy, "# its patches are my languages, by share of repos", C["overlay0"], 12))
-    end = yy
-    out.append(f'<g opacity="0">{"".join(rows)}{fade(0.7)}</g>')
-    return "".join(out), end, defs
-
-
-def gif_size(path):
-    b = open(path, "rb").read(10)
-    return struct.unpack("<HH", b[6:10])
-
-
 def footer(y):
     s = "$ exit  # bye-bye!"
     line = (f'<text x="{PAD}" y="{y}" font-size="13" fill="{C["text"]}" xml:space="preserve"><tspan fill="{C["green"]}">$</tspan> exit  '
@@ -613,25 +451,24 @@ def footer(y):
     return line + blink(PAD + len(s) * CWX + 6, y), y
 
 
-def activity_svg(d, snake_path=None, koi_path=None):
+def activity_svg(d, snake_path=None):
     parts, defs = [], []
     y = 70
     for fn in (lambda y: year(y, d), lambda y: insights(y, d),
-               lambda y: repos_and_types(y, d), lambda y: snake(y, snake_path),
-               lambda y: koi(y, koi_path, d), footer):
+               lambda y: repos_and_types(y, d), lambda y: snake(y, snake_path), footer):
         res = fn(y)
         parts.append(res[0])
         if len(res) > 2:
             defs.append(res[2])
         y = res[1] + GAP
     h = round(y - GAP + 40)
-    return window("activity — zsh", "GitHub stats, the last year, commit rhythm, a punch card, top repos, commit types, "
-                  "the contribution snake and a swimming pixel koi with a legend.", h, "".join(parts), "".join(defs))
+    return window("activity — zsh", "GitHub stats, the last year, commit rhythm, a punch card, top repos, commit types "
+                  "and the contribution snake.", h, "".join(parts), "".join(defs))
 
 
-def build_all(d, snake_path=None, koi_path=None):
+def build_all(d, snake_path=None):
     files = {"hero.svg": hero_svg(), "repos-header.svg": repos_header_svg(len(d["featured"])),
-             "activity.svg": activity_svg(d, snake_path, koi_path)}
+             "activity.svg": activity_svg(d, snake_path)}
     feat = d["featured"]
     for i in range(0, len(feat), 3):  # three cards per README row
         row = feat[i:i + 3]

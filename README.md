@@ -27,6 +27,6 @@
 
 <br><br>
 
-<img src="assets/generated/activity.svg?v=35bb0a6509" alt="GitHub stats, commit rhythm, languages, the contribution snake and a pixel koi." width="680">
+<img src="assets/generated/activity.svg?v=35bb0a6509" alt="GitHub stats, commit rhythm, languages and the contribution snake." width="680">
 
 </div>

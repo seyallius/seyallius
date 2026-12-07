@@ -2,7 +2,7 @@
 """Generates the profile SVGs and the README repo cards. Stdlib only.
 
   python scripts/generate.py [--config config.json] [--out assets/generated] [--readme README.md]
-                             [--snake out/snake-raw.svg] [--koi out/koi/koi.gif] [--demo]
+                             [--snake out/snake-raw.svg] [--demo]
 
 --demo skips the network and renders from sample data (for local previews).
 """
@@ -70,33 +70,10 @@ def graphql(query, variables):
 CAL_Q = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
   contributionsCollection(from:$from,to:$to){contributionCalendar{totalContributions
   weeks{contributionDays{date contributionCount}}}}}}"""
-COL_Q = """query($login:String!){user(login:$login){repositories(ownerAffiliations:OWNER,isFork:false,first:100){
-  nodes{primaryLanguage{name color}}}}}"""
 
 
-def streaks(daily, today):
-    """Weeks (Mon-Sun) with at least one active day; the current week can't end a streak."""
-    weeks = Counter()
-    for day, n in daily.items():
-        if n:
-            weeks[day - dt.timedelta(days=day.weekday())] += 1
-    this_week = today - dt.timedelta(days=today.weekday())
-    if not daily:
-        return 0, 0
-    first = min(daily) - dt.timedelta(days=min(daily).weekday())
-    run, longest, w = 0, 0, first
-    while w <= this_week:
-        if weeks[w]:
-            run += 1
-        elif w != this_week:
-            run = 0
-        longest = max(longest, run)
-        w += dt.timedelta(weeks=1)
-    return run, longest
-
-
-def koi_facts(login, created_at):
-    """Total contributions, streaks, last 7 days and language colors: the inputs git-koi draws from."""
+def contribution_facts(login, created_at):
+    """Total contributions, streaks and best day: the inputs the stats panel shows."""
     today = dt.date.today()
     total, daily = 0, {}
     for year in range(int(created_at[:4]), today.year + 1):
@@ -107,9 +84,6 @@ def koi_facts(login, created_at):
             for day in wk["contributionDays"]:
                 daily[dt.date.fromisoformat(day["date"])] = day["contributionCount"]
     daily = {k: v for k, v in daily.items() if k <= today}
-    current, longest = streaks(daily, today)
-    week = sum(v for k, v in daily.items() if (today - k).days < 7)
-    yesterday = daily.get(today - dt.timedelta(days=1), 0)
     year = {k: v for k, v in daily.items() if (today - k).days < 365}
     best = max(year.items(), key=lambda kv: kv[1], default=(today, 0))
     run, longest_days, d0 = 0, 0, min(daily) if daily else today
@@ -121,12 +95,7 @@ def koi_facts(login, created_at):
     while daily.get(d0):
         cur_days += 1
         d0 -= dt.timedelta(days=1)
-    colors = {}
-    for n in graphql(COL_Q, {"login": login})["user"]["repositories"]["nodes"]:
-        if n["primaryLanguage"]:
-            colors[n["primaryLanguage"]["name"]] = n["primaryLanguage"]["color"]
-    return {"total": total, "streak": current, "longest": longest, "week": week, "yesterday": yesterday, "colors": colors,
-            "year_total": sum(year.values()), "active_days": sum(1 for v in year.values() if v),
+    return {"total": total, "year_total": sum(year.values()), "active_days": sum(1 for v in year.values() if v),
             "best_day": (best[0].isoformat(), best[1]), "day_streak": cur_days, "longest_day_streak": longest_days}
 
 
@@ -179,15 +148,15 @@ def collect(cfg):
         featured.append({"name": r["name"], "desc": r.get("description") or "", "lang": r.get("language"),
                          "stars": r.get("stargazers_count", 0), "forks": r.get("forks_count", 0)})
     try:
-        koi = koi_facts(login, user["created_at"])
-    except Exception as e:  # GraphQL needs a token; the legend falls back gracefully
-        print(f"warning: koi facts unavailable: {e}", file=sys.stderr)
-        koi = None
+        contrib = contribution_facts(login, user["created_at"])
+    except Exception as e:  # GraphQL needs a token; the stats panel falls back gracefully
+        print(f"warning: contribution facts unavailable: {e}", file=sys.stderr)
+        contrib = None
     return {
         "login": login, "user": user, "repos": len(repos),
         "stars": sum(r["stargazers_count"] for r in repos),
         "langs": Counter(r["language"] for r in repos if r["language"]),
-        "hours": hours, "days": days, "commits": total, "prs": prs, "featured": featured, "koi": koi,
+        "hours": hours, "days": days, "commits": total, "prs": prs, "featured": featured, "contrib": contrib,
         "punch": punch, "per_repo": per_repo, "types": types,
     }
 
@@ -216,9 +185,8 @@ def demo_data(cfg):
         "types": Counter({"feat": 310, "fix": 160, "refactor": 120, "docs": 70, "chore": 90, "test": 40, "other": 163}),
         "featured": [{"name": n, "desc": sample.get(n, ("", None, 0))[0], "lang": sample.get(n, ("", None, 0))[1],
                       "stars": sample.get(n, ("", None, 0))[2], "forks": 0} for n in cfg["featured"]],
-        "koi": {"total": 2140, "streak": 9, "longest": 14, "week": 23, "yesterday": 4, "year_total": 1180, "active_days": 214,
-                "best_day": ("2026-03-14", 41), "day_streak": 6, "longest_day_streak": 23,
-                "colors": {"Rust": "#dea584", "Go": "#00ADD8", "Java": "#b07219", "HTML": "#e34c26"}},
+        "contrib": {"total": 2140, "year_total": 1180, "active_days": 214,
+                    "best_day": ("2026-03-14", 41), "day_streak": 6, "longest_day_streak": 23},
     }
 
 
@@ -256,14 +224,13 @@ def main():
     ap.add_argument("--out", default="assets/generated")
     ap.add_argument("--readme")
     ap.add_argument("--snake")
-    ap.add_argument("--koi")
     ap.add_argument("--demo", action="store_true")
     a = ap.parse_args()
     cfg = json.load(open(a.config, encoding="utf-8"))
     d = demo_data(cfg) if a.demo else collect(cfg)
     if os.path.isdir(a.out):  # drop panels from older layouts and repos no longer featured
         shutil.rmtree(a.out)
-    for name, svg in build_all(d, a.snake, a.koi).items():
+    for name, svg in build_all(d, a.snake).items():
         path = os.path.join(a.out, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8").write(svg)
