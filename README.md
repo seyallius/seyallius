@@ -28,6 +28,6 @@
 
 <br><br>
 
-<img src="assets/generated/activity.svg?v=3821f1f9cc" alt="GitHub stats, commit rhythm, languages and the contribution snake." width="680">
+<img src="assets/generated/activity.svg?v=c50c8e7fab" alt="GitHub stats, commit rhythm, languages and the contribution snake." width="680">
 
 </div>
