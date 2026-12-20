@@ -9,7 +9,7 @@
 <!-- featured:start -->
 <a href="https://github.com/seyallius/govmr"><img src="assets/generated/repos/govmr.svg?v=094cfdac93" alt="govmr: ⚡ A blazing-fast, async Go Version Manager written in Rust. Manage toolchains effortlessly with a gorgeous TUI and powerful CLI." width="222"></a>
 <a href="https://github.com/seyallius/snapdb"><img src="assets/generated/repos/snapdb.svg?v=d66aca36cb" alt="snapdb: Boot, snapshot, reset. Fast integration test databases for Go with Docker-backed MySQL/Postgres and native SQLite." width="222"></a>
-<a href="https://github.com/seyallius/gossip"><img src="assets/generated/repos/gossip.svg?v=3e4bfe96cd" alt="gossip: gossip: decoupled event handling for Go — publish once, let everyone listen in. " width="222"></a>
+<a href="https://github.com/seyallius/gossip"><img src="assets/generated/repos/gossip.svg?v=d8f8fd296b" alt="gossip: gossip: decoupled event handling for Go — publish once, let everyone listen in. " width="222"></a>
 <a href="https://github.com/seyallius/doppel"><img src="assets/generated/repos/doppel.svg?v=0521fbca33" alt="doppel: Your data’s doppelgänger — deep copies without side effects. " width="222"></a>
 <a href="https://github.com/seyallius/treeclip.v2"><img src="assets/generated/repos/treeclip.v2.svg?v=9859ff737b" alt="treeclip.v2: A simple CLI Tool to facilitate your AI copy pasting ٩(ˊᗜˋ*)و ♡  (V2 - Rust)" width="222"></a>
 <a href="https://github.com/seyallius/gosaidno"><img src="assets/generated/repos/gosaidno.svg?v=2f28df48e6" alt="gosaidno: AOP for Go, because I really wanted to use annotations… but Go said no." width="222"></a>
@@ -28,6 +28,6 @@
 
 <br><br>
 
-<img src="assets/generated/activity.svg?v=2b813ebdbb" alt="GitHub stats, commit rhythm, languages and the contribution snake." width="680">
+<img src="assets/generated/activity.svg?v=cb788a5800" alt="GitHub stats, commit rhythm, languages and the contribution snake." width="680">
 
 </div>
